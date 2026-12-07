@@ -41,4 +41,214 @@ $('memoryExport').onclick=()=>{const blob=new Blob([JSON.stringify({version:1,pr
 $('memoryClear').onclick=()=>{if(confirm('Удалить все записи памяти?')){if(store('veron-memory-v5',[])){memory=[];renderMemory();$('memoryStatus').textContent='Память очищена.'}else $('memoryStatus').textContent='Ошибка сохранения.'}};
 renderMemory();
 
+
+
+/* VERON AI 0.6 — LOCAL INTELLIGENCE */
+
+let engine = null;
+let loadingAI = false;
+
+const MODEL_ID =
+  'Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
+
+const panel = document.createElement('details');
+panel.open = true;
+panel.innerHTML = `
+  <summary>Нейродвижок VERON</summary>
+  <p id="aiState">Нейросеть не загружена</p>
+  <progress id="aiProgress" max="100"
+    value="0" style="width:100%"></progress>
+  <p class="hint">
+    Первая загрузка требует интернета.
+    Вычисления выполняются на устройстве.
+  </p>
+  <button id="startAI">
+    Запустить нейросеть
+  </button>
+`;
+
+$('chat').before(panel);
+
+document.querySelector('footer').textContent =
+  'VERSION 0.6 • LOCAL INTELLIGENCE';
+
+const originalReply = reply;
+
+status = function(t) {
+  $('status').textContent = '● ' +
+    (t || (engine ? 'LOCAL AI / READY' : 'DEMO MODE'));
+};
+
+greeting = function() {
+  return 'Привет' +
+    (profile.name ? ', ' + profile.name : '') +
+    '! Я VERON — твой цифровой компаньон.';
+};
+
+$('startAI').onclick = async function() {
+  if (loadingAI || engine || busy) return;
+
+  loadingAI = true;
+  busy = true;
+  this.disabled = true;
+
+  try {
+    if (!navigator.gpu) {
+      throw new Error('WebGPU недоступен. Открой Chrome.');
+    }
+
+    const adapter = await navigator.gpu.requestAdapter();
+
+    if (!adapter) {
+      throw new Error('Графический адаптер недоступен.');
+    }
+
+    status('ЗАГРУЗКА AI');
+
+    $('aiState').textContent =
+      'Подключение нейродвижка...';
+
+    const webllm = await import(
+      'https://esm.run/@mlc-ai/web-llm@0.2.79'
+    );
+
+    engine = await webllm.CreateMLCEngine(
+      MODEL_ID,
+      {
+        initProgressCallback: report => {
+          $('aiProgress').value =
+            Math.round(report.progress * 100);
+
+          $('aiState').textContent =
+            report.text;
+        }
+      },
+      {
+        context_window_size: 2048
+      }
+    );
+
+    $('aiProgress').value = 100;
+    $('aiState').textContent =
+      'Нейросеть готова к работе';
+
+    this.textContent = 'Нейросеть активна';
+
+    add(
+      'Нейродвижок VERON подключён. Теперь я могу генерировать ответы самостоятельно.',
+      'ai'
+    );
+
+  } catch (e) {
+    engine = null;
+
+    $('aiState').textContent =
+      'Ошибка: ' + e.message;
+
+    this.disabled = false;
+    this.textContent = 'Повторить загрузку';
+
+  } finally {
+    loadingAI = false;
+    busy = false;
+    status();
+  }
+};
+
+send = async function(t) {
+  t = t.trim();
+
+  if (!t || busy) return;
+
+  busy = true;
+
+  if (synth) synth.cancel();
+
+  add(t, 'user');
+
+  $('core').classList.add('active');
+
+  status('ДУМАЮ');
+
+  let result = '';
+
+  try {
+    const command =
+      /^(запомни|моя цель|дневник|сохрани идею|покажи память)/i;
+
+    if (!engine || command.test(t)) {
+      result = originalReply(t);
+    } else {
+      const personalities = {
+        friend: 'Дружелюбный собеседник',
+        helper: 'Практичный помощник',
+        inventor: 'Творческий изобретатель'
+      };
+
+      const facts = memory.slice(-8)
+        .map(x => categories[x.kind] + ': ' + x.text)
+        .join('\n')
+        .slice(0, 600);
+
+      const systemPrompt = [
+        'Ты VERON, цифровой помощник VERONIQA LAB.',
+        'Твоя базовая модель Qwen от Alibaba.',
+        'Отвечай по-русски, кратко и понятно.',
+        'Не выдумывай факты.',
+        'Если не знаешь ответа, скажи об этом.',
+        'Режим: ' + personalities[profile.mode],
+        'Имя пользователя: ' + profile.name,
+        'Интересы: ' + profile.interests,
+        'Сохранённые сведения: ' + facts
+      ].join('\n');
+
+      const messages = [
+        {
+          role: 'system',
+          content: systemPrompt
+        },
+        ...history.slice(-5, -1).map(m => ({
+          role: m.type === 'user'
+            ? 'user' : 'assistant',
+          content: m.text.slice(0, 180)
+        })),
+        {
+          role: 'user',
+          content: t
+        }
+      ];
+
+      const response =
+        await engine.chat.completions.create({
+          messages,
+          temperature: 0.6,
+          top_p: 0.7,
+          max_tokens: 256
+        });
+
+      result =
+        response.choices[0]?.message?.content ||
+        'Попробуй переформулировать вопрос.';
+    }
+
+  } catch (e) {
+    result =
+      'Ошибка нейродвижка. Попробуй короткий вопрос.';
+
+    $('aiState').textContent =
+      'Ошибка генерации: ' + e.message;
+
+  } finally {
+    busy = false;
+    $('core').classList.remove('active');
+    status();
+  }
+
+  add(result, 'ai');
+  speak(result);
+};
+
+status();
+
+/* END VERON AI 0.6 */
 </script></html>
