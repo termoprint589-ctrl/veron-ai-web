@@ -721,5 +721,486 @@ panel.append(passportButton);
 status();
 
 /* END VERON AI 0.8 */
+  
+/* VERON AI 0.9 — HYBRID INTELLIGENCE */
+
+(() => {
+
+  const previousSend = send;
+  const previousAdd = add;
+
+  function normalize(text) {
+    return String(text)
+      .toLowerCase()
+      .replace(/ё/g, 'е')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /* PROJECT IDENTITY */
+
+  const identity = Object.freeze({
+    name: 'VERON AI',
+    creator: 'Игорь Терёшкин',
+    laboratory: 'VERONIQA LAB',
+    project: 'PROJECT 001',
+    version: '0.9',
+    model: 'Qwen 2.5 1.5B'
+  });
+
+  function passport() {
+    return [
+      'Имя: ' + identity.name,
+      'Создатель проекта: ' + identity.creator,
+      'Лаборатория: ' + identity.laboratory,
+      'Проект: ' + identity.project,
+      'Версия: ' + identity.version,
+      'Нейродвижок: ' + identity.model,
+      'Архитектура: Hybrid Intelligence',
+      'Назначение: интеллектуальный цифровой помощник'
+    ].join('\n');
+  }
+
+  /* SMART MEMORY */
+
+  function findMemory(question) {
+
+    const q = normalize(question);
+
+    if (
+      /(?:моя|мою|мои|моей|моих).{0,35}цел/.test(q) ||
+      /какая.{0,20}у меня.{0,20}цель/.test(q) ||
+      /к чему я стремлюсь/.test(q)
+    ) {
+
+      const goals = memory.filter(
+        item => item.kind === 'goal'
+      );
+
+      if (!goals.length) {
+        return 'Ты пока не сохранил свою цель. Напиши: Моя цель: ...';
+      }
+
+      if (goals.length === 1) {
+        return 'Твоя сохранённая цель: ' +
+          goals[0].text;
+      }
+
+      return 'Твои сохранённые цели:\n' +
+        goals.map(
+          (item, i) => (i + 1) + '. ' + item.text
+        ).join('\n');
+    }
+
+    if (/как меня зовут|какое у меня имя/.test(q)) {
+
+      return profile.name
+        ? 'Тебя зовут ' + profile.name + '.'
+        : 'Твоё имя пока не указано в настройках.';
+    }
+
+    if (/мои интересы|чем я интересуюсь/.test(q)) {
+
+      return profile.interests
+        ? 'Твои интересы: ' + profile.interests
+        : 'Ты пока не указал свои интересы.';
+    }
+
+    if (/мои идеи|какие идеи я сохранил/.test(q)) {
+
+      const ideas = memory.filter(
+        item => item.kind === 'idea'
+      );
+
+      return ideas.length
+        ? ideas.map(
+            (item, i) => (i + 1) + '. ' + item.text
+          ).join('\n')
+        : 'Сохранённых идей пока нет.';
+    }
+
+    if (/покажи память|что ты обо мне помнишь/.test(q)) {
+
+      return memory.length
+        ? memory.slice(-20).map(
+            item => categories[item.kind] +
+              ': ' + item.text
+          ).join('\n')
+        : 'Память пока пуста.';
+    }
+
+    const stopWords = new Set([
+      'какой', 'какая', 'какие', 'какое',
+      'что', 'кто', 'где', 'когда',
+      'меня', 'моя', 'мои', 'мое',
+      'мне', 'тебе', 'помнишь',
+      'расскажи', 'знаешь', 'про',
+      'это', 'было', 'есть'
+    ]);
+
+    const words = normalize(question)
+      .split(/[^а-яa-z0-9]+/)
+      .filter(
+        word => word.length >= 3 &&
+          !stopWords.has(word)
+      );
+
+    if (
+      words.length &&
+      /помнишь|записано|сохранил|запоминал/.test(q)
+    ) {
+
+      const matches = memory.map(item => {
+
+        const text = normalize(item.text);
+
+        const score = words.reduce(
+          (sum, word) =>
+            sum + (text.includes(word) ? 1 : 0),
+          0
+        );
+
+        return { item, score };
+
+      }).filter(
+        entry => entry.score > 0
+      ).sort(
+        (a, b) => b.score - a.score
+      ).slice(0, 3);
+
+      if (matches.length) {
+
+        return 'В моей памяти есть такие записи:\n' +
+          matches.map(
+            entry => categories[entry.item.kind] +
+              ': ' + entry.item.text
+          ).join('\n');
+      }
+
+      return 'Не нашёл подходящей записи в памяти.';
+    }
+
+    return null;
+  }
+
+  /* SAFE CALCULATOR */
+
+  function calculate(expression) {
+
+    const source = expression
+      .replace(/×/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/−/g, '-')
+      .replace(/,/g, '.')
+      .replace(/\s+/g, '');
+
+    if (
+      source.length > 150 ||
+      !/^[0-9+\-*/().]+$/.test(source)
+    ) {
+      throw new Error('Недопустимое выражение');
+    }
+
+    let pos = 0;
+
+    function number() {
+
+      if (source[pos] === '+') {
+        pos++;
+        return number();
+      }
+
+      if (source[pos] === '-') {
+        pos++;
+        return -number();
+      }
+
+      if (source[pos] === '(') {
+
+        pos++;
+
+        const value = sum();
+
+        if (source[pos] !== ')') {
+          throw new Error('Ошибка скобок');
+        }
+
+        pos++;
+
+        return value;
+      }
+
+      const match = source.slice(pos)
+        .match(/^(?:\d+(?:\.\d*)?|\.\d+)/);
+
+      if (!match) {
+        throw new Error('Ожидалось число');
+      }
+
+      pos += match[0].length;
+
+      return Number(match[0]);
+    }
+
+    function product() {
+
+      let value = number();
+
+      while (
+        source[pos] === '*' ||
+        source[pos] === '/'
+      ) {
+
+        const operator = source[pos++];
+        const right = number();
+
+        if (operator === '/' && right === 0) {
+          throw new Error('Деление на ноль');
+        }
+
+        value = operator === '*'
+          ? value * right
+          : value / right;
+      }
+
+      return value;
+    }
+
+    function sum() {
+
+      let value = product();
+
+      while (
+        source[pos] === '+' ||
+        source[pos] === '-'
+      ) {
+
+        const operator = source[pos++];
+        const right = product();
+
+        value = operator === '+'
+          ? value + right
+          : value - right;
+      }
+
+      return value;
+    }
+
+    const result = sum();
+
+    if (
+      pos !== source.length ||
+      !Number.isFinite(result)
+    ) {
+      throw new Error('Ошибка вычисления');
+    }
+
+    return Number(result.toPrecision(12));
+  }
+
+  function mathAnswer(text) {
+
+    const q = normalize(text);
+
+    let expression = q
+      .replace(
+        /^(посчитай|вычисли|реши|сколько будет)\s*:?\s*/,
+        ''
+      )
+      .replace(/[?!=]+$/, '')
+      .trim();
+
+    if (
+      /^[0-9+\-*/().,×÷−\s]+$/.test(expression) &&
+      /[+\-*/×÷−]/.test(expression)
+    ) {
+
+      try {
+
+        return expression + ' = ' +
+          calculate(expression);
+
+      } catch (error) {
+
+        return 'Ошибка вычисления: ' +
+          error.message;
+      }
+    }
+
+    /* SIMPLE WORD PROBLEMS */
+
+    const start = q.match(
+      /(?:у меня было|у меня была|у меня были)\s+(\d+)/
+    );
+
+    if (
+      start &&
+      /сколько/.test(q)
+    ) {
+
+      const operations = [
+        ...q.matchAll(
+          /(отдал|подарил|потратил|потерял|съел|купил|получил|добавил|нашел)\s+(?:еще\s+)?(\d+)/g
+        )
+      ];
+
+      const numbers = q.match(/\d+/g) || [];
+
+      if (
+        operations.length &&
+        numbers.length === operations.length + 1 &&
+        !/кажд|вдвое|втрое|поровну|процент|если|в\s+\d+\s+раз/.test(q)
+      ) {
+
+        let result = Number(start[1]);
+        let formula = String(result);
+
+        for (const operation of operations) {
+
+          const value = Number(operation[2]);
+
+          const positive =
+            /купил|получил|добавил|нашел/
+              .test(operation[1]);
+
+          result += positive ? value : -value;
+
+          formula += positive
+            ? ' + ' + value
+            : ' − ' + value;
+        }
+
+        return 'Решение: ' + formula +
+          ' = ' + result +
+          '.\nОтвет: ' + result + '.';
+      }
+    }
+
+    return null;
+  }
+
+  /* REQUEST ROUTER */
+
+  function route(text) {
+
+    const q = normalize(text);
+
+    // Existing memory commands retain priority.
+
+    if (
+      /^(запомни|моя цель\s*:|дневник\s*:|сохрани идею)/.test(q)
+    ) {
+      return null;
+    }
+
+    if (/паспорт veron|паспорт верон/.test(q)) {
+      return passport();
+    }
+
+    if (
+      /кто создал тебя|кто тебя создал|твой создатель|создателем проекта veron|твоя лаборатория/.test(q)
+    ) {
+
+      return 'Создатель проекта VERON AI — ' +
+        identity.creator +
+        '. Лаборатория — ' +
+        identity.laboratory +
+        '. Базовая модель Qwen разработана Alibaba.';
+    }
+
+    if (/^(кто ты|как тебя зовут)[?!. ]*$/.test(q)) {
+
+      return 'Я VERON AI — цифровой помощник VERONIQA LAB. Моя версия 0.9.';
+    }
+
+    const memoryResult = findMemory(text);
+
+    if (memoryResult !== null) {
+      return memoryResult;
+    }
+
+    const mathResult = mathAnswer(text);
+
+    if (mathResult !== null) {
+      return mathResult;
+    }
+
+    return null;
+  }
+
+  /* CLEAN OUTPUT */
+
+  add = function(text, type) {
+
+    if (type === 'ai') {
+
+      text = String(text)
+        .replace(/\*\*/g, '')
+        .replace(/VERON AI 0\.7 подключён/g,
+          'VERON AI 0.9 подключён')
+        .replace(/VERON AI 0\.8 подключён/g,
+          'VERON AI 0.9 подключён');
+    }
+
+    return previousAdd(text, type);
+  };
+
+  /* HYBRID RESPONSE ENGINE */
+
+  send = async function(text) {
+
+    text = String(text).trim().slice(0, 1000);
+
+    if (!text || busy) return;
+
+    const answer = route(text);
+
+    if (answer === null) {
+      return previousSend(text);
+    }
+
+    busy = true;
+
+    try {
+
+      if (synth) synth.cancel();
+
+      add(text, 'user');
+
+      add(answer, 'ai');
+
+    } finally {
+
+      busy = false;
+
+      status();
+    }
+
+    speak(answer);
+  };
+
+  /* UPDATE INTERFACE */
+
+  panel.querySelector('summary').textContent =
+    'Нейродвижок VERON 0.9';
+
+  document.querySelector('footer').textContent =
+    'VERSION 0.9 • HYBRID INTELLIGENCE';
+
+  const info = document.createElement('p');
+
+  info.className = 'hint';
+
+  info.textContent =
+    'Гибридный интеллект • Память • Калькулятор';
+
+  panel.append(info);
+
+  status();
+
+})();
+
+/* END VERON AI 0.9 */
+
 
 </script></html>
